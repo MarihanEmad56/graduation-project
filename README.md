@@ -1,14 +1,8 @@
-# Sportive — AI Sports Performance and Career Platform
+# Sportive - AI Sports Performance and Career Platform
 
 Sportive is my graduation project for the Faculty of Computers and Data Science, Alexandria University. It is a web platform where athletes build a profile, get a nutrition and training plan, check their exercise form on camera, and connect with sports clubs. Clubs use the same platform to review athletes and their applications, and an admin area manages users and clubs.
 
-The project has three parts:
-
-- a React frontend,
-- a main FastAPI backend that holds the data and the analysis code,
-- a second FastAPI service that runs a multi-agent chatbot for sports medicine, app guidance and CV feedback.
-
-## What it does
+## How it works, step by step
 
 This is the player path, in the order the app takes them through it.
 
@@ -16,21 +10,31 @@ This is the player path, in the order the app takes them through it.
 
 **2. They get a diet plan and a training plan.** A trained Keras model predicts the calorie and macro targets from that data, a food database builds a daily and weekly meal plan, and a separate planner builds the week of training from the goal (muscle gain, fat loss or maintenance). Injuries reduce or remove the parts of the plan they affect, and the page shows the tips for that goal. Both plans are saved so the player can open them again.
 
-**3. Each training day lists its exercises.** Up to six per day, picked from five groups — upper body, lower body, core, cardio and full body — in the ratio that fits the goal.
+**3. Each training day lists its exercises.** Up to six per day, picked from five groups: upper body, lower body, core, cardio and full body, in the ratio that fits the goal.
 
 **4. Every exercise has a demo video.** The exercise page plays a short clip of how to perform the movement before the player records their own set.
 
 **5. The player does the exercise and the app checks it.** They either upload a video of the set or turn on the live camera. The backend tracks body landmarks with MediaPipe, counts the reps, and judges each rep against the joint-angle range for that exercise, so it separates good reps from bad ones. It returns the rep counts, the range of motion and spoken feedback that says what was done right and what to fix. The live camera mode does the same counting in the browser and sends the summary back for feedback.
 
-**6. They upload a CV and get matched to clubs.** The CV is parsed (spaCy plus rules), scored against a club's requirements document — skills met, achievements, physical data — and the player sees the score before applying. Applications, offers and their status are tracked on the dashboard.
+**6. They upload a CV and get matched to clubs.** The CV is parsed (spaCy plus rules), scored against a club's requirements document (skills met, achievements, physical data), and the player sees the score before applying. Applications, offers and their status are tracked on the dashboard.
 
 **7. The chatbot answers sports questions.** A sports-medicine assistant that answers from a medical knowledge base and cites what it used, an assistant that explains how the app works, and a mode that reads an uploaded CV or PDF and gives athletic-profile feedback.
 
-Alongside that there is a jobs board where offers are created and listed, and in-app notifications when an application or an offer changes.
+## What each part does
 
-A club account gets a dashboard: the list of athletes, the applications received with their CV score, the club requirements document used as the comparison base, offers sent to players, and the players currently in the club.
+The project is three services that run side by side, plus the club and admin views built on top of them.
 
-An admin account gets platform stats and growth numbers, the user list (edit and delete), club creation, and adding or removing players from a club.
+**The React frontend.** The pages the player uses: register and login, the dashboard, the nutrition plan, the exercise coach, the jobs board and the chatbot. It also holds the camera components for recording a set and for the live pose tracking, and the two service files (`src/services/api.js` and `src/services/chatbotService.js`) that point the app at the two backends.
+
+**The main FastAPI backend.** It holds the data and the analysis code: accounts and profiles, the nutrition and training planners, CV parsing and scoring, exercise video analysis, jobs, notifications, clubs and the admin endpoints. It talks to PostgreSQL through SQLAlchemy, and keeps uploaded videos and generated audio on disk.
+
+**The chatbot service.** A second FastAPI app, on its own port. A LangGraph graph with a supervisor that routes each question to the medical retrieval node (Pinecone), the app guide, the CV and PDF feedback node or the reviewer. It uses Groq for the model, and a Celery task on Redis for the longer CV analysis. It runs separately because it loads an embedding model and the graph at startup.
+
+**The club dashboard.** The list of athletes, the applications received with their CV score, the club requirements document used as the comparison base, offers sent to players, and the players currently in the club.
+
+**The admin area.** Platform stats and growth numbers, the user list (edit and delete), club creation, and adding or removing players from a club.
+
+Alongside those there is a jobs board where offers are created and listed, and in-app notifications when an application or an offer changes.
 
 ## How the pieces fit
 
@@ -192,12 +196,12 @@ It opens on `http://localhost:3000`. The frontend expects the main backend on `1
 
 ## Models and data
 
-- **Nutrition** — `nutrition_model.h5` with `scaler.pkl` and `feature_columns.pkl` predict the macro targets; `ingredients_with_category.csv` is the food list the meal planner picks from. Both the meal plan and the training plan are built in `app/services/advanced_nutrition_system.py`.
-- **Training plan** — exercises are grouped by the joints they use (shoulder, elbow, knee, hip), then split into upper body, lower body, core, cardio and full body, and distributed across the week by goal. Each day keeps up to six exercises, and injuries in the profile cut the matching part of the plan.
-- **Exercise analysis** — MediaPipe pose landmarks and joint-angle ranges per exercise, in `app/services/exercise_analysis_service.py`. The demo clips live in `public/exercises/` and are named after the exercise. Voice feedback uses edge-tts. If `COLAB_NGROK_URL` is set, the service also calls that GPU endpoint to generate the feedback audio and text.
-- **CV scoring** — spaCy plus pattern rules extract skills, achievements and physical data, then they are compared with the club's requirements.
-- **Chatbot knowledge base** — a Pinecone index named `medical-sport-assistant` with eight namespaces: `gym&exercises`, `strength-conditioning`, `nutrition`, `foods&nutrition`, `physio_rehab`, `rehabilitation`, `football_warmups`, `gym_warmups`. Embeddings are `BAAI/bge-large-en-v1.5`, results are merged across namespaces and reranked with a cross-encoder. The app guide reads two more namespaces, `agent_guide_Q&A` and `assistant_user_guide`.
-- **Chat model** — `llama-3.3-70b-versatile` through Groq for the supervisor, the RAG answer and the reviewer.
+- **Nutrition**: `nutrition_model.h5` with `scaler.pkl` and `feature_columns.pkl` predict the macro targets; `ingredients_with_category.csv` is the food list the meal planner picks from. Both the meal plan and the training plan are built in `app/services/advanced_nutrition_system.py`.
+- **Training plan**: exercises are grouped by the joints they use (shoulder, elbow, knee, hip), then split into upper body, lower body, core, cardio and full body, and distributed across the week by goal. Each day keeps up to six exercises, and injuries in the profile cut the matching part of the plan.
+- **Exercise analysis**: MediaPipe pose landmarks and joint-angle ranges per exercise, in `app/services/exercise_analysis_service.py`. The demo clips live in `public/exercises/` and are named after the exercise. Voice feedback uses edge-tts. If `COLAB_NGROK_URL` is set, the service also calls that GPU endpoint to generate the feedback audio and text.
+- **CV scoring**: spaCy plus pattern rules extract skills, achievements and physical data, then they are compared with the club's requirements.
+- **Chatbot knowledge base**: a Pinecone index named `medical-sport-assistant` with eight namespaces: `gym&exercises`, `strength-conditioning`, `nutrition`, `foods&nutrition`, `physio_rehab`, `rehabilitation`, `football_warmups`, `gym_warmups`. Embeddings are `BAAI/bge-large-en-v1.5`, results are merged across namespaces and reranked with a cross-encoder. The app guide reads two more namespaces, `agent_guide_Q&A` and `assistant_user_guide`.
+- **Chat model**: `llama-3.3-70b-versatile` through Groq for the supervisor, the RAG answer and the reviewer.
 
 ## Notes
 
