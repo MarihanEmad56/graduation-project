@@ -20,7 +20,7 @@ This is the player path, in the order the app takes them through it.
 
 **4. Every exercise has a demo video.** The exercise page plays a short clip of how to perform the movement before the player records their own set.
 
-**5. The player does the exercise and the app checks it.** They either upload a video of the set or turn on the live camera. The backend tracks body landmarks with MediaPipe, counts the reps, and judges each rep against the joint-angle range for that exercise, so it separates good reps from bad ones. It returns the rep counts, the range of motion, a score, and spoken feedback that says what was done right and what to fix. The live camera mode does the same counting in the browser and sends the summary back for feedback.
+**5. The player does the exercise and the app checks it.** They either upload a video of the set or turn on the live camera. The backend tracks body landmarks with MediaPipe, counts the reps, and judges each rep against the joint-angle range for that exercise, so it separates good reps from bad ones. It returns the rep counts, the range of motion and spoken feedback that says what was done right and what to fix. The live camera mode does the same counting in the browser and sends the summary back for feedback.
 
 **6. They upload a CV and get matched to clubs.** The CV is parsed (spaCy plus rules), scored against a club's requirements document — skills met, achievements, physical data — and the player sees the score before applying. Applications, offers and their status are tracked on the dashboard.
 
