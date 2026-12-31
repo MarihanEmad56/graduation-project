@@ -1,6 +1,6 @@
 # Sportive — AI Sports Performance and Career Platform
 
-Sportive is my graduation project for the Faculty of Computers and Data Science, Alexandria University. It is a web platform where athletes build a profile, get help with training and nutrition, and connect with sports clubs. Clubs use the same platform to review athletes and their applications, and an admin area manages users and clubs.
+Sportive is my graduation project for the Faculty of Computers and Data Science, Alexandria University. It is a web platform where athletes build a profile, get a nutrition and training plan, check their exercise form on camera, and connect with sports clubs. Clubs use the same platform to review athletes and their applications, and an admin area manages users and clubs.
 
 The project has three parts:
 
@@ -10,15 +10,23 @@ The project has three parts:
 
 ## What it does
 
-A player signs up, fills in a profile (age, weight, height, sport, position, city, match stats) and then has:
+This is the player path, in the order the app takes them through it.
 
-- **Exercise coach** — upload a video of an exercise (squat, push-up, bicep curl, jumping jack and others). The backend tracks body landmarks with MediaPipe, counts reps, separates good reps from bad ones using joint-angle rules for that exercise, and returns a score with spoken feedback. The same counting also runs live from the webcam in the browser.
-- **Nutrition plan** — a trained Keras model predicts calorie and macro targets from the profile, then a food database builds a daily and weekly plan with meals and a matching exercise plan. The plan is saved so the player can open it again.
-- **CV analysis** — upload a CV as PDF or DOCX. It is parsed (spaCy plus rules) and scored against a club's requirements document: skills met, achievements, physical data. The player sees the score before applying.
-- **Clubs and applications** — browse clubs, apply to one, follow the status of each application, receive offers from clubs, and accept or decline them.
-- **Jobs** — a board of job offers created and listed through the API.
-- **Notifications** — in-app notifications when an application or an offer changes.
-- **Chatbot** — a sports-medicine assistant that answers from a medical knowledge base and cites what it used, an assistant that explains how the app works, and a mode that reads an uploaded CV or PDF and gives athletic-profile feedback.
+**1. The player enters their data.** Age, weight, height, gender, activity level, goal, sport, position, city and match stats, plus any injuries or conditions (back pain, knee or ankle injury, diabetes, hypertension and so on).
+
+**2. They get a diet plan and a training plan.** A trained Keras model predicts the calorie and macro targets from that data, a food database builds a daily and weekly meal plan, and a separate planner builds the week of training from the goal (muscle gain, fat loss or maintenance). Injuries reduce or remove the parts of the plan they affect, and the page shows the tips for that goal. Both plans are saved so the player can open them again.
+
+**3. Each training day lists its exercises.** Up to six per day, picked from five groups — upper body, lower body, core, cardio and full body — in the ratio that fits the goal.
+
+**4. Every exercise has a demo video.** The exercise page plays a short clip of how to perform the movement before the player records their own set.
+
+**5. The player does the exercise and the app checks it.** They either upload a video of the set or turn on the live camera. The backend tracks body landmarks with MediaPipe, counts the reps, and judges each rep against the joint-angle range for that exercise, so it separates good reps from bad ones. It returns the rep counts, the range of motion, a score, and spoken feedback that says what was done right and what to fix. The live camera mode does the same counting in the browser and sends the summary back for feedback.
+
+**6. They upload a CV and get matched to clubs.** The CV is parsed (spaCy plus rules), scored against a club's requirements document — skills met, achievements, physical data — and the player sees the score before applying. Applications, offers and their status are tracked on the dashboard.
+
+**7. The chatbot answers sports questions.** A sports-medicine assistant that answers from a medical knowledge base and cites what it used, an assistant that explains how the app works, and a mode that reads an uploaded CV or PDF and gives athletic-profile feedback.
+
+Alongside that there is a jobs board where offers are created and listed, and in-app notifications when an application or an offer changes.
 
 A club account gets a dashboard: the list of athletes, the applications received with their CV score, the club requirements document used as the comparison base, offers sent to players, and the players currently in the club.
 
@@ -28,7 +36,7 @@ An admin account gets platform stats and growth numbers, the user list (edit and
 
 ```
 React frontend (port 3000)
-   |-- axios  ->  main backend (port 8000)   profiles, clubs, nutrition, CV, videos, jobs
+   |-- axios  ->  main backend (port 8000)   profiles, plans, clubs, CV, videos, jobs
    |-- fetch  ->  chatbot service (port 8001) chat, app guide, CV feedback
                         |
                         |-- Pinecone (medical knowledge base)
@@ -36,7 +44,7 @@ React frontend (port 3000)
                         |-- Redis + Celery worker (CV analysis tasks)
 ```
 
-The main backend talks to PostgreSQL through SQLAlchemy and keeps uploaded files and generated audio on disk. The chatbot service is separate because it loads an embedding model and a LangGraph graph at startup, which is heavy enough to run on its own port. The frontend calls both directly, with the base URLs set in `src/services/api.js` and `src/services/chatbotService.js`.
+The main backend talks to PostgreSQL through SQLAlchemy and keeps uploaded videos and generated audio on disk. The chatbot service is separate because it loads an embedding model and a LangGraph graph at startup, which is heavy enough to run on its own port. The frontend calls both directly, with the base URLs set in `src/services/api.js` and `src/services/chatbotService.js`.
 
 ## Tech stack
 
@@ -60,7 +68,8 @@ graduation-project/
 │   │   ├── routers/                # auth, videos, admin, nutrition, cv, exercise,
 │   │   │                           # club dashboard, notifications, jobs
 │   │   ├── schemas/                # request and response models
-│   │   ├── services/               # auth, CV scoring, nutrition planning, exercise analysis
+│   │   ├── services/               # auth, CV scoring, nutrition and training planning,
+│   │   │                           # exercise analysis
 │   │   ├── infrastructure/ml_models/
 │   │   │                           # nutrition_model.h5, scaler.pkl, feature_columns.pkl,
 │   │   │                           # ingredients_with_category.csv
@@ -78,7 +87,7 @@ graduation-project/
 │   │   └── requirements.txt
 │   └── requirements.txt
 └── smart-sports-frontend/
-    ├── public/exercises/           # the demo videos shown in the exercise page
+    ├── public/exercises/           # the demo clip for each exercise
     └── src/
         ├── pages/                  # landing, login, register, dashboards, nutrition,
         │                           # jobs, exercise coach, chatbot, club dashboard
@@ -183,8 +192,9 @@ It opens on `http://localhost:3000`. The frontend expects the main backend on `1
 
 ## Models and data
 
-- **Nutrition** — `nutrition_model.h5` with `scaler.pkl` and `feature_columns.pkl` predict the macro targets; `ingredients_with_category.csv` is the food list the meal planner picks from. The plan is built in `app/services/advanced_nutrition_system.py`.
-- **Exercise analysis** — MediaPipe pose landmarks and joint-angle ranges per exercise, in `app/services/exercise_analysis_service.py`. Voice feedback uses edge-tts. If `COLAB_NGROK_URL` is set, the service also calls that GPU endpoint to generate the feedback audio and text.
+- **Nutrition** — `nutrition_model.h5` with `scaler.pkl` and `feature_columns.pkl` predict the macro targets; `ingredients_with_category.csv` is the food list the meal planner picks from. Both the meal plan and the training plan are built in `app/services/advanced_nutrition_system.py`.
+- **Training plan** — exercises are grouped by the joints they use (shoulder, elbow, knee, hip), then split into upper body, lower body, core, cardio and full body, and distributed across the week by goal. Each day keeps up to six exercises, and injuries in the profile cut the matching part of the plan.
+- **Exercise analysis** — MediaPipe pose landmarks and joint-angle ranges per exercise, in `app/services/exercise_analysis_service.py`. The demo clips live in `public/exercises/` and are named after the exercise. Voice feedback uses edge-tts. If `COLAB_NGROK_URL` is set, the service also calls that GPU endpoint to generate the feedback audio and text.
 - **CV scoring** — spaCy plus pattern rules extract skills, achievements and physical data, then they are compared with the club's requirements.
 - **Chatbot knowledge base** — a Pinecone index named `medical-sport-assistant` with eight namespaces: `gym&exercises`, `strength-conditioning`, `nutrition`, `foods&nutrition`, `physio_rehab`, `rehabilitation`, `football_warmups`, `gym_warmups`. Embeddings are `BAAI/bge-large-en-v1.5`, results are merged across namespaces and reranked with a cross-encoder. The app guide reads two more namespaces, `agent_guide_Q&A` and `assistant_user_guide`.
 - **Chat model** — `llama-3.3-70b-versatile` through Groq for the supervisor, the RAG answer and the reviewer.
@@ -194,4 +204,4 @@ It opens on `http://localhost:3000`. The frontend expects the main backend on `1
 - There are no database migrations. Tables are created with `Base.metadata.create_all` when the backend starts, so a schema change means dropping and recreating the tables.
 - CORS in the main backend allows `http://localhost:3000` and `http://127.0.0.1:3000` only.
 - `.env`, `venv`, `node_modules`, `uploads/`, `static/analyzed` and `__pycache__` are gitignored.
-- The exercise videos in `public/exercises/` are only demo clips for the exercise page.
+- If an exercise has no clip in `public/exercises/`, the page shows "Demo video coming soon" in place of the video.
